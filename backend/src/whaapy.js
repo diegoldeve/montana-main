@@ -20,7 +20,7 @@ async function nombreDeAgente(agentId) {
   return agente?.name?.trim() || agente?.email || agentId
 }
 
-async function whaapyFetch(path, options = {}) {
+export async function whaapyFetch(path, options = {}) {
   const res = await fetch(`${WHAAPY_API_URL}${path}`, {
     ...options,
     headers: {

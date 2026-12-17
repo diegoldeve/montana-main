@@ -1,51 +1,18 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import "../style/AdminFormulario.css";
-import { API_URL } from "../config/api";
-
-const ADMIN_PASSWORD = "Canalizadoras123";
+import {
+  ADMIN_PASSWORD,
+  fetchAdmin,
+  getAdminSession,
+  setAdminSession,
+} from "../config/adminFetch";
 
 const TERAPEUTAS = ["Sharon", "Monserrat", "Claudia", "Berenice"];
 
-// El backend en Railway puede tardar en responder si la conexión a la base
-// se quedó muerta; cada intento tiene timeout y se reintenta hasta 3 veces.
-async function fetchSolicitudes({ apiKey, q, agente, desde, hasta, limit, page, signal }) {
-  const params = new URLSearchParams();
-  params.set("limit", String(limit));
-  params.set("page", String(page));
-  if (q) params.set("q", q);
-  if (agente) params.set("agente", agente);
-  if (desde) params.set("desde", desde);
-  if (hasta) params.set("hasta", hasta);
-  const qs = params.toString();
-  const url = `${API_URL}/api/solicitudes-agenda${qs ? `?${qs}` : ""}`;
-
-  let lastError;
-  for (let intento = 1; intento <= 3; intento++) {
-    const attempt = new AbortController();
-    const timeoutId = setTimeout(() => attempt.abort(), 15000);
-    const onOuterAbort = () => attempt.abort();
-    signal.addEventListener("abort", onOuterAbort);
-    try {
-      const res = await fetch(url, {
-        headers: { "x-admin-key": apiKey },
-        signal: attempt.signal,
-      });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      return await res.json();
-    } catch (e) {
-      lastError = e;
-      if (signal.aborted) throw e;
-    } finally {
-      clearTimeout(timeoutId);
-      signal.removeEventListener("abort", onOuterAbort);
-    }
-  }
-  throw lastError;
-}
-
 function AdminFormulario() {
-  const [password, setPassword] = useState("");
-  const [authenticated, setAuthenticated] = useState(false);
+  const [password, setPassword] = useState(getAdminSession);
+  const [authenticated, setAuthenticated] = useState(() => getAdminSession() === ADMIN_PASSWORD);
   const [solicitudes, setSolicitudes] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -61,6 +28,7 @@ function AdminFormulario() {
   const handleLogin = (e) => {
     e.preventDefault();
     if (password === ADMIN_PASSWORD) {
+      setAdminSession(password);
       setAuthenticated(true);
     } else {
       alert("Contraseña incorrecta");
@@ -75,14 +43,9 @@ function AdminFormulario() {
       try {
         setLoading(true);
         setError("");
-        const json = await fetchSolicitudes({
+        const json = await fetchAdmin("/api/solicitudes-agenda", {
           apiKey: password,
-          q: query.trim(),
-          agente,
-          desde,
-          hasta,
-          limit,
-          page,
+          params: { q: query.trim(), agente, desde, hasta, limit, page },
           signal: controller.signal,
         });
         const data = Array.isArray(json.data) ? json.data : [];
@@ -135,6 +98,10 @@ function AdminFormulario() {
   return (
     <section className="admin-dashboard-section">
       <h1>Formularios recibidos</h1>
+      <nav className="admin-tabs">
+        <span className="admin-tab activo">Montana</span>
+        <Link className="admin-tab" to="/admin/formularios-web">Tere Díaz (web)</Link>
+      </nav>
 
       <div className="admin-toolbar">
         <input

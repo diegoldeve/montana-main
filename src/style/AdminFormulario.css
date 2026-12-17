@@ -222,3 +222,48 @@
 @keyframes admin-spin {
   to { transform: rotate(360deg); }
 }
+
+.admin-tabs {
+  display: flex;
+  gap: 8px;
+  margin: -8px 0 20px;
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+}
+
+.admin-tab {
+  padding: 8px 16px;
+  border: 1px solid var(--color-gray-soft);
+  border-radius: 999px;
+  color: inherit;
+  text-decoration: none;
+  background-color: var(--color-white);
+}
+
+.admin-tab.activo {
+  border-color: currentColor;
+  font-weight: 600;
+}
+
+.admin-campos {
+  margin: 0;
+  min-width: 260px;
+}
+
+.admin-campos div {
+  display: flex;
+  gap: 6px;
+}
+
+.admin-campos dt {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.admin-campos dt::after {
+  content: ":";
+}
+
+.admin-campos dd {
+  margin: 0;
+}

@@ -5,6 +5,7 @@ import Nosotros from "./pages/Nosotros";
 import Terapeutas from "./pages/Terapeutas";
 import TerapeutaDetalle from "./pages/TerapeutaDetalle";
 import AdminFormulario from "./pages/AdminFormulario";
+import AdminFormulariosWeb from "./pages/AdminFormulariosWeb";
 import ScrollToTop from "./components/ScrollToTop";
 import AnalyticsTracker from "./components/AnalyticsTracker";
 import { Helmet } from "react-helmet";
@@ -29,6 +30,7 @@ function App() {
           <Route path="/terapeutas" element={<Terapeutas />} />
           <Route path="/terapeutas/:id" element={<TerapeutaDetalle />} />
           <Route path="/admin/formulario" element={<AdminFormulario />} />
+          <Route path="/admin/formularios-web" element={<AdminFormulariosWeb />} />
         </Routes>
       </AgendaModalProvider>
     </Router>

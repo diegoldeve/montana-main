@@ -2,6 +2,7 @@ import express from 'express'
 import cors from 'cors'
 import { pool } from './db.js'
 import { syncContactoSitioWeb, normalizePhoneE164 } from './whaapy.js'
+import { iniciarSincronizacionFormularios } from './sincronizarFormularios.js'
 
 const app = express()
 
@@ -170,6 +171,67 @@ app.get("/api/solicitudes-agenda", requireAdminKey, async (req, res) => {
   }
 });
 
+// Formularios de terediaz.com (bienvenida, contacto, empresarial).
+// Se llenan solos desde Whaapy cada 5 minutos (ver sincronizarFormularios.js).
+app.get("/api/formularios-web", requireAdminKey, async (req, res) => {
+  try {
+    const limit = Math.min(Math.max(parseInt(req.query.limit ?? "20", 10) || 20, 1), 100);
+    const page = Math.max(parseInt(req.query.page ?? "1", 10) || 1, 1);
+    const q = (req.query.q ?? "").toString().trim();
+    const formulario = (req.query.formulario ?? "").toString().trim();
+
+    const params = [];
+    let where = "WHERE 1=1";
+    if (q) {
+      params.push(q);
+      where += `
+        AND (
+          nombre ILIKE '%' || $${params.length} || '%' OR
+          telefono ILIKE '%' || $${params.length} || '%' OR
+          email ILIKE '%' || $${params.length} || '%'
+        )
+      `;
+    }
+    if (formulario) {
+      params.push(formulario);
+      where += ` AND formulario = $${params.length}`;
+    }
+    const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v);
+    const desde = (req.query.desde ?? "").toString().trim();
+    const hasta = (req.query.hasta ?? "").toString().trim();
+    if (isDate(desde)) {
+      params.push(desde);
+      where += ` AND fecha_envio >= ($${params.length}::date)::timestamp AT TIME ZONE 'America/Mexico_City'`;
+    }
+    if (isDate(hasta)) {
+      params.push(hasta);
+      where += ` AND fecha_envio < ($${params.length}::date + 1)::timestamp AT TIME ZONE 'America/Mexico_City'`;
+    }
+
+    const countResult = await pool.query(
+      `SELECT COUNT(*)::int AS total FROM public.formularios_web ${where}`,
+      params
+    );
+
+    const listParams = [...params, limit, (page - 1) * limit];
+    const { rows } = await pool.query(
+      `
+      SELECT id, fecha_envio, formulario, nombre, telefono, email, campos
+      FROM public.formularios_web
+      ${where}
+      ORDER BY fecha_envio DESC, id DESC
+      LIMIT $${listParams.length - 1} OFFSET $${listParams.length}
+      `,
+      listParams
+    );
+
+    res.json({ data: rows, total: countResult.rows[0].total, page, limit });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "DB_ERROR" });
+  }
+});
+
 app.get("/api/terapeutas/featured", async (req, res) => {
   try {
     const { rows } = await pool.query(`
@@ -322,4 +384,5 @@ app.get("/api/terapeutas/:id", async (req, res) => {
 const PORT = process.env.PORT || 3001
 app.listen(PORT, () => {
   console.log(`API corriendo en el puerto ${PORT}`)
+  iniciarSincronizacionFormularios()
 })
