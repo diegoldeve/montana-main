@@ -15,6 +15,14 @@ const FORMULARIOS = [
 ];
 const etiquetaFormulario = (v) => FORMULARIOS.find((f) => f.value === v)?.label ?? v;
 
+// "google" = trae gclid (clic en la campaña de Google Ads).
+const FUENTES = [
+  { value: "", label: "Todos" },
+  { value: "google", label: "Pauta Google" },
+  { value: "sin_pauta", label: "Sin pauta" },
+];
+const esPautaGoogle = (campos) => Boolean(campos?.gclid);
+
 // "para_quien_es_la_terapia" -> "Para quien es la terapia"
 const etiquetaCampo = (k) => {
   const t = k.replace(/_/g, " ");
@@ -46,6 +54,7 @@ function AdminFormulariosWeb() {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [formulario, setFormulario] = useState("");
+  const [fuente, setFuente] = useState("");
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
   const [total, setTotal] = useState(0);
@@ -73,7 +82,7 @@ function AdminFormulariosWeb() {
         setError("");
         const json = await fetchAdmin("/api/formularios-web", {
           apiKey: password,
-          params: { q: query.trim(), formulario, desde, hasta, limit, page },
+          params: { q: query.trim(), formulario, fuente, desde, hasta, limit, page },
           signal: controller.signal,
         });
         const data = Array.isArray(json.data) ? json.data : [];
@@ -92,14 +101,14 @@ function AdminFormulariosWeb() {
       clearTimeout(debounce);
       controller.abort();
     };
-  }, [authenticated, password, query, formulario, desde, hasta, limit, page, reloadKey]);
+  }, [authenticated, password, query, formulario, fuente, desde, hasta, limit, page, reloadKey]);
 
   const cambiarFiltro = (setter, value) => {
     setter(value);
     setPage(1);
   };
 
-  const hayFiltros = query.trim() || formulario || desde || hasta;
+  const hayFiltros = query.trim() || formulario || fuente || desde || hasta;
   const totalPages = Math.max(Math.ceil(total / limit), 1);
   const primero = total ? (page - 1) * limit + 1 : 0;
   const ultimo = (page - 1) * limit + registros.length;
@@ -129,6 +138,20 @@ function AdminFormulariosWeb() {
         <Link className="admin-tab" to="/admin/formulario">Montana</Link>
         <span className="admin-tab activo">Tere Díaz (web)</span>
       </nav>
+
+      <div className="admin-tabs" role="group" aria-label="Fuente">
+        {FUENTES.map((f) => (
+          <button
+            key={f.value}
+            type="button"
+            className={`admin-tab${fuente === f.value ? " activo" : ""}`}
+            aria-pressed={fuente === f.value}
+            onClick={() => cambiarFiltro(setFuente, f.value)}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
 
       <div className="admin-toolbar">
         <input
@@ -237,7 +260,12 @@ function AdminFormulariosWeb() {
                 {registros.map((r) => (
                   <tr key={r.id}>
                     <td>{new Date(r.fecha_envio).toLocaleString("es-MX")}</td>
-                    <td>{etiquetaFormulario(r.formulario)}</td>
+                    <td>
+                      {etiquetaFormulario(r.formulario)}
+                      {esPautaGoogle(r.campos) && (
+                        <span className="admin-badge">Pauta Google</span>
+                      )}
+                    </td>
                     <td>{r.nombre || "—"}</td>
                     <td>{r.telefono}</td>
                     <td>{r.email || "—"}</td>

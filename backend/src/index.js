@@ -196,6 +196,14 @@ app.get("/api/formularios-web", requireAdminKey, async (req, res) => {
       params.push(formulario);
       where += ` AND formulario = $${params.length}`;
     }
+    // Fuente: "google" = trae gclid (clic en la campaña de Google Ads),
+    // "sin_pauta" = no trae gclid.
+    const fuente = (req.query.fuente ?? "").toString().trim();
+    if (fuente === "google") {
+      where += ` AND COALESCE(campos->>'gclid', '') <> ''`;
+    } else if (fuente === "sin_pauta") {
+      where += ` AND COALESCE(campos->>'gclid', '') = ''`;
+    }
     const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v);
     const desde = (req.query.desde ?? "").toString().trim();
     const hasta = (req.query.hasta ?? "").toString().trim();
