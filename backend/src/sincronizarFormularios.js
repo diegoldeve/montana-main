@@ -11,6 +11,26 @@ const POR_PAGINA = 50
 // Tope de páginas por formulario en cada corrida (la primera vez trae el histórico).
 const MAX_PAGINAS = 20
 
+// Tag que se pone en Whaapy a cada envío nuevo de estos formularios, para
+// dispararles una automatización (ej. mandar plantilla). Es distinto de
+// "sitio web" (formulario de agenda), que ya recibe su propia plantilla.
+const TAG_FORMULARIO_WEB = 'web tere diaz'
+// Solo se etiquetan envíos recientes: si la tabla se vacía y se vuelve a traer
+// el histórico, no se le dispara la automatización a contactos viejos.
+const VENTANA_ETIQUETADO_MS = 24 * 60 * 60 * 1000
+
+async function etiquetar(c) {
+  const fecha = Date.parse(c.updated_at ?? '')
+  if (!Number.isNaN(fecha) && Date.now() - fecha > VENTANA_ETIQUETADO_MS) return
+  const res = await whaapyFetch(`/contacts/v1/${c.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ add_tags: [TAG_FORMULARIO_WEB] }),
+  })
+  if (!res.ok) {
+    console.error(`formularios_web: no se pudo etiquetar ${c.id}: ${res.status} ${JSON.stringify(res.data)}`)
+  }
+}
+
 // Mismo contacto con los mismos datos = mismo envío. Si Whaapy solo cambia
 // etiquetas, agente o conversación, la huella no cambia y no se duplica.
 function huella(c) {
@@ -63,7 +83,11 @@ async function sincronizarFormulario(formulario) {
 
     const contactos = res.data?.contacts ?? []
     let nuevosEnPagina = 0
-    for (const c of contactos) nuevosEnPagina += await guardar(formulario, c)
+    for (const c of contactos) {
+      const insertado = await guardar(formulario, c)
+      if (insertado) await etiquetar(c)
+      nuevosEnPagina += insertado
+    }
     nuevos += nuevosEnPagina
 
     // Ordenados del más reciente al más antiguo: si en esta página ya no hubo
